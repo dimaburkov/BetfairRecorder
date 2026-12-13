@@ -28,7 +28,12 @@ Rule: any task that changes the build, file layout, DB schema or settings update
 | `versionConfig.h` | `APP_NAME`, `APP_VERSION`, `DB_SCHEMA_VERSION` |
 | `dm_Data.*` | `TdmData`: `FDConnection`, `FDPhysSQLiteDriverLink` (`EngineLinkage = slStatic`), `FDGUIxWaitCursor`; owns the `TDatabase` object |
 | `u_Database.*` | `TDatabase`: Open / Close / SchemaVersion / EnsureSchema / Execute, schema migrations |
-| `f_Main.*` | Main window `TfmMain`; status bar: schema version, DB file path |
+| `f_Main.*` | Main window `TfmMain`: menu File (Settings, Exit) and Betfair (Connect, Disconnect) on `TActionList`; keep-alive timer; status bar: schema version, connection state, DB file path |
+| `f_Settings.*` | Settings dialog `TfmSettings::Execute(TAppConfig&)` — created on demand, not auto-created |
+| `u_AppConfig.*` | `TAppConfig`, global `AppConfig()`: ini load / save (loaded in WinMain before any form) |
+| `u_Secret.*` | `ProtectString` / `UnprotectString`: DPAPI (current user) + Base64 |
+| `u_BetfairSession.*` | `TBetfairSession`: Login / KeepAlive / Logout; `EBetfairError` (Code + readable message), `BetfairErrorText`, `IsSessionExpiredCode` |
+| `u_BetfairApi.*` | `TBetfairApi`: generic Betting API `Call(operation, json)`, `SoccerMarketCount()` |
 
 Naming: `f_*` forms, `dm_*` data modules, `u_*` logic units.
 
@@ -56,6 +61,39 @@ The `.cbproj` has no `AllPackageLibs` / `LinkPackageImports` entries (IDE caches
 ```
 
 Current list: rtl, vcl, dbrtl, FireDACCommon, FireDACCommonDriver, FireDAC, FireDACSqliteDriver, vclFireDAC. A task that uses units from another package adds its `.bpi` here. After saving the project in the IDE, check that the cache lines did not come back.
+
+## Settings (ini)
+
+File: `<exe folder>\BetfairRecorder.ini` (UTF-8, not in git: `Exe/*.ini` is ignored). Missing file or key gives the default.
+
+| Section | Key | Default | Meaning |
+|---|---|---|---|
+| Betfair | AppKey | empty | Betfair App Key (the account uses the Delayed key "1.0-DELAY"); DPAPI-encrypted like Password. A value that cannot be decrypted is used as is (plain key from an older ini; re-encrypted on the next Save) |
+| Betfair | Username | empty | Betfair login |
+| Betfair | RememberPassword | 0 | 1 — the password is stored |
+| Betfair | Password | — | Only when RememberPassword=1: DPAPI-encrypted (CryptProtectData, current user, no extra entropy), Base64. Readable only by the same Windows user on the same computer; if it cannot be decrypted it is treated as missing |
+| Betfair | KeepAliveMinutes | 60 | Keep-alive interval, clamped to 5–600 |
+| Betfair | ShowCredentials | 0 | 1 — App Key and username are shown: unmasked in Settings, username in full in the status bar and the password prompt. 0 — masked in Settings, username shown as "abc***yz" (e.g. for demo videos) |
+
+The password and the session token are never written to logs, messages or other files.
+
+## Betfair connection
+
+International exchange (betfair.com) only. Network: `THTTPClient` (`System.Net.HttpClient`, WinHTTP — no extra DLLs), JSON: `System.JSON` (use `FindValue` + `Value()`; the `GetValue<T>` templates are avoided in C++). Timeouts: connect 15 s, response 30 s; logout on exit 3 s.
+
+| Call | Endpoint | Notes |
+|---|---|---|
+| Login | POST https://identitysso.betfair.com/api/login | Form `username`, `password`; header `X-Application`; answer `{token, product, status, error}` |
+| Keep alive | POST https://identitysso.betfair.com/api/keepAlive | Headers `X-Application`, `X-Authentication` |
+| Logout | POST https://identitysso.betfair.com/api/logout | Same headers; errors ignored |
+| Betting API | POST https://api.betfair.com/exchange/betting/rest/v1.0/<operation>/ | JSON body; error answer `detail.APINGException.errorCode` |
+
+Session: 12 hours on betfair.com (24 h for UK & Ireland); only keep-alive extends it. Main window logic:
+- Connect: Login, then `listEventTypes` (Soccer) as an API check; state "Connected: <user>, Soccer markets: N, keep-alive hh:nn". The username goes through `TAppConfig::DisplayUsername`: in full with ShowCredentials=1, otherwise "abc***yz" (first 3 + last 2; shorter than 6 — first character + "***"; the fixed "***" hides the length). Used by the status bar and the password prompt.
+- Keep-alive timer every KeepAliveMinutes. Session expired (NO_SESSION / INVALID_SESSION_INFORMATION) — one silent re-login if the password is known (saved, or entered during this run — `TAppConfig::Password` keeps it in memory; Save writes it only with RememberPassword), otherwise "Session expired". Other errors (network) — state shows the error, retry on the next tick.
+- Disconnect and closing the window call Logout.
+
+Docs: Login & Session Management — https://betfair-developer-docs.atlassian.net/wiki/spaces/1smk3cen4v3lu3yomq5qye0ni/pages/2687869/Login+Session+Management ; Interactive Login - API Endpoint — https://betfair-developer-docs.atlassian.net/wiki/x/HAMp .
 
 ## Database
 

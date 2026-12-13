@@ -8,7 +8,7 @@ Work order (draft):
 
 1. Repository, folders and empty project — done
 2. SQLite database: infrastructure and schema v1 — done
-3. Settings (ini) and Betfair API login: App Key, login, session, keep-alive
+3. Settings (ini) and Betfair API login: App Key, login, session, keep-alive — done
 4. Catalogue: football events and markets (listEvents / listMarketCatalogue), stored in the DB
 5. Timed price recording (listMarketBook, best BACK/LAY) — pre-match and in-play
 6. Viewing recorded data and CSV export
@@ -68,7 +68,7 @@ Modules, database, Betfair API, settings, static Release build (done when prepar
 
 ## Task 2. SQLite database: infrastructure and schema v1
 
-Status: done, awaiting commit (branch 2-database).
+Status: done (branch 2-database, commit "2 - SQLite database: infrastructure and schema v1").
 
 ### Goal
 
@@ -254,3 +254,102 @@ A runner_prices row ≈ 120–150 bytes. A Match Odds market (3 outcomes), polle
 - Match score and minute — the Betfair Betting API does not provide them (a separate source is needed; can be added later).
 - Own bets and orders — the program only reads prices.
 - Sports other than football — eventTypeId = 1 is assumed everywhere.
+
+---
+
+## Task 3. Settings and Betfair login
+
+Status: done, checked by the owner on the real account; awaiting commit (branch 3-login).
+
+### Goal
+
+The user enters the App Key and the Betfair username / password in a settings dialog, connects to Betfair from the main window and sees that the API answers (number of football markets). The session is kept alive while the program runs. No catalogue or price recording yet.
+
+### Branch
+
+3-login off master; merge into master when done. Commit: "3 - Settings and Betfair login".
+
+### Betfair API documentation
+
+- Login & Session Management: https://betfair-developer-docs.atlassian.net/wiki/spaces/1smk3cen4v3lu3yomq5qye0ni/pages/2687869/Login+Session+Management
+- Interactive Login - API Endpoint: https://betfair-developer-docs.atlassian.net/wiki/x/HAMp
+- Best Practice: https://betfair-developer-docs.atlassian.net/wiki/spaces/1smk3cen4v3lu3yomq5qye0ni/pages/2687730/Best+Practice
+- Betting API, operation listEventTypes (same documentation space, section "Betting API").
+
+Calls used (international exchange, betfair.com):
+
+| Call | Request | Answer used |
+|---|---|---|
+| Login | POST https://identitysso.betfair.com/api/login, headers `X-Application: <App Key>`, `Accept: application/json`, form `username`, `password` | `status` (SUCCESS / LIMITED_ACCESS / LOGIN_RESTRICTED / FAIL), `token`, `error` |
+| Keep alive | POST https://identitysso.betfair.com/api/keepAlive, headers `X-Application`, `X-Authentication: <token>`, `Accept: application/json` | `status`, `error` |
+| Logout | POST https://identitysso.betfair.com/api/logout, same headers | `status` |
+| listEventTypes | POST https://api.betfair.com/exchange/betting/rest/v1.0/listEventTypes/, headers `X-Application`, `X-Authentication`, `Content-Type: application/json`, body `{"filter":{"eventTypeIds":["1"]}}` | `marketCount` of event type 1 (Soccer); on error — `APINGException.errorCode` (INVALID_APP_KEY, INVALID_SESSION_INFORMATION, ...) |
+
+Session rules (from the docs): on betfair.com a session lasts 12 hours (24 hours for UK & Ireland customers); only Keep Alive extends it — ordinary API calls do not. INVALID_SESSION_INFORMATION means a new login is needed.
+
+Login method: interactive API login (username + password). Betfair recommends the non-interactive (certificate) login for unattended bots — it can be added later as a separate task if needed.
+
+### Scope
+
+**Modules (Source/)**
+
+| Files | Contents |
+|---|---|
+| u_AppConfig.h/.cpp | TAppConfig: Load() / Save() of `Exe\BetfairRecorder.ini`; global access AppConfig() |
+| u_Secret.h/.cpp | Protect(String) / Unprotect(String): Windows DPAPI (CryptProtectData, current user) + Base64 — for the stored password |
+| u_BetfairSession.h/.cpp | TBetfairSession: Login(user, password) / KeepAlive() / Logout() / IsLoggedIn() / Token(); THTTPClient (System.Net.HttpClient) + System.JSON; Betfair error codes turned into readable English messages |
+| u_BetfairApi.h/.cpp | TBetfairApi: generic Call(operation, JSON params) to the Betting API (REST, JSON) + ListEventTypes → market count of Soccer. Task 4 adds the catalogue calls here |
+| f_Settings.h/.cpp/.dfm | Settings dialog: App Key, Username, Password (masked), "Remember password", Keep alive interval (minutes); OK / Cancel |
+| f_Main.* | Main menu: File > Settings..., Exit; Betfair > Connect, Disconnect. Status bar: new panel with the connection state ("Not connected" / "Connected: <user>, Soccer markets: N" / last error). Keep-alive TTimer |
+
+**Settings (ini, section [Betfair])**
+
+| Key | Default | Meaning |
+|---|---|---|
+| AppKey | empty | Betfair App Key (Delayed or Live), encrypted with DPAPI like the password; a plain value from an older ini is read and encrypted on the next save |
+| Username | empty | Betfair login |
+| RememberPassword | 0 | 1 — the password is stored |
+| Password | empty | Only if RememberPassword=1: password encrypted with DPAPI (readable only by the same Windows user on the same computer), Base64 |
+| KeepAliveMinutes | 60 | Keep-alive interval, 5–600 |
+| ShowCredentials | 0 | 1 — App Key and username are shown (Settings, status bar, password prompt); 0 — masked |
+
+**Behaviour**
+
+- Connect: if App Key or username is empty — opens Settings. If the password is unknown (not saved and not entered in Settings or the prompt during this run) — asks for it (masked input). Then Login → listEventTypes → status bar shows the user and the Soccer market count.
+- Login errors (wrong password, account locked, App Key invalid, no network...) — message box with the Betfair error code and an English explanation; state "Not connected".
+- Keep alive: every KeepAliveMinutes. If it fails with an invalid session — one automatic re-login when the password is known (saved, or entered during this run); otherwise state "Session expired" and no message box (the user may be away).
+- Disconnect and program exit: Logout (exit does not wait for errors).
+- The password and the session token are never written to any file or message.
+
+**Hiding credentials (added at the owner's request after approval — e.g. for demo videos)**
+
+- Settings: the App Key and Username fields are masked (`*`) like the password; the check box "Show App Key and username" next to them shows them. Its state is saved (ShowCredentials) — without videos it can simply stay on.
+- Status bar: "Connected: <user>, Soccer markets: N, ..." — the username is shown in full only with ShowCredentials=1; otherwise masked (changed at the owner's request): first 3 and last 2 characters with "***" between ("abc***yz"; names shorter than 6 — first character + "***"). The same for the password prompt ("Password for <user>:").
+- ini: the App Key is stored encrypted (DPAPI), like the password.
+- The password field is always masked and always active (changed at the owner's request): with "Remember password" the password is saved in the ini, without it — kept in memory until the program is closed (Connect does not ask again, automatic re-login works). Unchecking and checking the box again while the dialog is open keeps the typed password; it is removed from the ini only on OK without the check box.
+
+**Documents**
+
+- `Docs/Tech/BetfairRecorder-tech.md`: ini keys, password storage, Betfair calls and endpoints, network units used.
+- `whatsNew.txt`: "[+] (#3) Settings (App Key, Betfair login) and connection to Betfair with keep-alive."
+
+### Out of scope
+
+Certificate (non-interactive) login, other jurisdictions (.it, .es...), catalogue and prices, logging to a file, settings in %APPDATA% (stays next to the exe for now), proxy settings.
+
+### Acceptance criteria
+
+- Settings are saved to and loaded from `Exe\BetfairRecorder.ini`; with RememberPassword=1 the ini contains no readable password; with 0 there is no Password key.
+- Connect with correct data: state "Connected: <user>, Soccer markets: N" with N > 0 (with ShowCredentials=0 the username is masked: "Connected: abc***yz, Soccer markets: N").
+- ShowCredentials=0: App Key and Username are masked in Settings, the username is shown only masked ("abc***yz"); the check box shows them and its state is kept after restart; the ini has no readable App Key.
+- Wrong password: message with the Betfair error, state "Not connected".
+- Wrong App Key: message with the error (code from Betfair), state "Not connected".
+- Disconnect: state "Not connected"; Connect again works.
+- With KeepAliveMinutes=5 the session stays connected for at least 15 minutes (keep-alive succeeds; checked by the state text and a debug counter / time of the last keep-alive in the status bar).
+- Builds in the IDE and with msbuild (Win32 / Debug); the exe imports only stock *370.bpl and system DLLs.
+
+### Questions to the owner
+
+1. Do you already have an App Key? — Answered: the account has two keys: "1.0-DELAY" (Active) — used by this project; "1.0" Live (Not active — activation is paid, not needed now).
+2. Is two-step authentication (2FA) enabled on the account? — Answered: no, 2FA is off; the interactive login fits. The account's auto-logout setting is "log out after 12 h" (matches the 12-hour session; keep-alive extends it).
+3. Storing the password with "Remember password" (DPAPI, ini next to the exe) — acceptable? — Answered: yes.

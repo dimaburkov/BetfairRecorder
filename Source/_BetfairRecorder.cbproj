@@ -205,6 +205,28 @@
             <DependentOn>u_Database.h</DependentOn>
             <BuildOrder>4</BuildOrder>
         </CppCompile>
+        <CppCompile Include="u_Secret.cpp">
+            <DependentOn>u_Secret.h</DependentOn>
+            <BuildOrder>6</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="u_AppConfig.cpp">
+            <DependentOn>u_AppConfig.h</DependentOn>
+            <BuildOrder>7</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="u_BetfairSession.cpp">
+            <DependentOn>u_BetfairSession.h</DependentOn>
+            <BuildOrder>8</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="u_BetfairApi.cpp">
+            <DependentOn>u_BetfairApi.h</DependentOn>
+            <BuildOrder>9</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="f_Settings.cpp">
+            <Form>fmSettings</Form>
+            <FormType>dfm</FormType>
+            <DependentOn>f_Settings.h</DependentOn>
+            <BuildOrder>10</BuildOrder>
+        </CppCompile>
         <None Include="versionConfig.h">
             <BuildOrder>5</BuildOrder>
         </None>
@@ -217,6 +239,7 @@
         </PCHCompile>
         <FormResources Include="f_Main.dfm"/>
         <FormResources Include="dm_Data.dfm"/>
+        <FormResources Include="f_Settings.dfm"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>
