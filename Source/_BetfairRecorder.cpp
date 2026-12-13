@@ -7,6 +7,7 @@
 USEFORM("f_Main.cpp", fmMain);
 USEFORM("dm_Data.cpp", dmData); /* TDataModule: File Type */
 #include "dm_Data.h"
+#include "u_AppConfig.h"
 #include "versionConfig.h"
 //---------------------------------------------------------------------------
 int WINAPI _tWinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
@@ -16,6 +17,8 @@ int WINAPI _tWinMain(HINSTANCE, HINSTANCE, LPTSTR, int)
 		Application->Initialize();
 		Application->MainFormOnTaskBar = true;
 		Application->Title = APP_NAME;
+
+		AppConfig().Load();
 
 		// The database is opened before the main form: the form shows its state.
 		Application->CreateForm(__classid(TdmData), &dmData);
