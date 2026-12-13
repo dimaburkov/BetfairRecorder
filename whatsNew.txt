@@ -14,4 +14,5 @@ What's new
 ########################################################################
 Next version (in development)
     [+] (#1) Project created: empty Betfair Recorder main window (RAD Studio 13, C++Builder).
+    [+] (#2) Local SQLite database (Exe\Db\betfair.db) is created on first start.
 
