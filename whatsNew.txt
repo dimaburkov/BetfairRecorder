@@ -1,0 +1,17 @@
+﻿   ================================
+           Betfair Recorder
+      Copyright dimaburkov 2026
+   ================================
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+What's new
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+[!] Important note
+[+] New feature
+[-] Bug fix
+[*] Change
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+########################################################################
+Next version (in development)
+    [+] (#1) Project created: empty Betfair Recorder main window (RAD Studio 13, C++Builder).
+
