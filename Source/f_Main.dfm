@@ -11,4 +11,17 @@ object fmMain: TfmMain
   Font.Name = 'Segoe UI'
   Font.Style = []
   TextHeight = 15
+  object sbMain: TStatusBar
+    Left = 0
+    Top = 422
+    Width = 624
+    Height = 19
+    Panels = <
+      item
+        Width = 90
+      end
+      item
+        Width = 50
+      end>
+  end
 end

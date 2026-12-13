@@ -180,6 +180,12 @@
     <ItemGroup Condition="'$(Platform)'=='Win32' And '$(UsePackages)'=='true'">
         <PackageImport Include="rtl.bpi"/>
         <PackageImport Include="vcl.bpi"/>
+        <PackageImport Include="dbrtl.bpi"/>
+        <PackageImport Include="FireDACCommon.bpi"/>
+        <PackageImport Include="FireDACCommonDriver.bpi"/>
+        <PackageImport Include="FireDAC.bpi"/>
+        <PackageImport Include="FireDACSqliteDriver.bpi"/>
+        <PackageImport Include="vclFireDAC.bpi"/>
     </ItemGroup>
     <ItemGroup>
         <CppCompile Include="f_Main.cpp">
@@ -188,6 +194,20 @@
             <DependentOn>f_Main.h</DependentOn>
             <BuildOrder>2</BuildOrder>
         </CppCompile>
+        <CppCompile Include="dm_Data.cpp">
+            <Form>dmData</Form>
+            <FormType>dfm</FormType>
+            <DesignClass>TDataModule</DesignClass>
+            <DependentOn>dm_Data.h</DependentOn>
+            <BuildOrder>3</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="u_Database.cpp">
+            <DependentOn>u_Database.h</DependentOn>
+            <BuildOrder>4</BuildOrder>
+        </CppCompile>
+        <None Include="versionConfig.h">
+            <BuildOrder>5</BuildOrder>
+        </None>
         <CppCompile Include="_BetfairRecorder.cpp">
             <BuildOrder>0</BuildOrder>
         </CppCompile>
@@ -196,6 +216,7 @@
             <PCH>true</PCH>
         </PCHCompile>
         <FormResources Include="f_Main.dfm"/>
+        <FormResources Include="dm_Data.dfm"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>
