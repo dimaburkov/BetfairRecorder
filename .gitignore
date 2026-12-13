@@ -1,0 +1,49 @@
+# C++Builder / RAD Studio
+__history/
+__recovery/
+*.local
+*.identcache
+*.dsk
+*.tvsconfig
+*.stat
+*.tmp
+*.bak
+
+# Build output
+Win32/
+Win64/
+Debug/
+Release/
+
+# Compiled files
+*.exe
+*.dll
+*.bpl
+*.dcu
+*.obj
+*.o
+*.hpp
+*.tds
+*.map
+*.res
+
+# Local app data next to the exe (DB, settings, logs, incremental-link files)
+Exe/Db/
+Exe/Logs/
+Exe/*.ini
+Exe/*.il?
+Exe/*.pdi
+
+# Betfair secrets (App Key, certificates) - never commit
+*.key
+*.crt
+*.pem
+*.pfx
+
+# Generated task docs (rebuild from Docs/Jobs/*.md)
+Docs/Jobs/*.docx
+Docs/Tech/*.docx
+
+# OS
+Thumbs.db
+Desktop.ini
