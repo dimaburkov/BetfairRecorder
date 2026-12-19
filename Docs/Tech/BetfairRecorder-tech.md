@@ -28,12 +28,14 @@ Rule: any task that changes the build, file layout, DB schema or settings update
 | `versionConfig.h` | `APP_NAME`, `APP_VERSION`, `DB_SCHEMA_VERSION` |
 | `dm_Data.*` | `TdmData`: `FDConnection`, `FDPhysSQLiteDriverLink` (`EngineLinkage = slStatic`), `FDGUIxWaitCursor`; owns the `TDatabase` object |
 | `u_Database.*` | `TDatabase`: Open / Close / SchemaVersion / EnsureSchema / Execute, schema migrations |
-| `f_Main.*` | Main window `TfmMain`: menu File (Settings, Exit) and Betfair (Connect, Disconnect) on `TActionList`; keep-alive timer; status bar: schema version, connection state, DB file path |
+| `f_Main.*` | Main window `TfmMain`: menu File (Settings, Exit) and Betfair (Connect, Disconnect, Update catalogue F5) on `TActionList`; keep-alive timer; market list `lvMarkets`; status bar: schema version, connection state, catalogue, DB file path |
 | `f_Settings.*` | Settings dialog `TfmSettings::Execute(TAppConfig&)` — created on demand, not auto-created |
 | `u_AppConfig.*` | `TAppConfig`, global `AppConfig()`: ini load / save (loaded in WinMain before any form) |
 | `u_Secret.*` | `ProtectString` / `UnprotectString`: DPAPI (current user) + Base64 |
 | `u_BetfairSession.*` | `TBetfairSession`: Login / KeepAlive / Logout; `EBetfairError` (Code + readable message), `BetfairErrorText`, `IsSessionExpiredCode` |
-| `u_BetfairApi.*` | `TBetfairApi`: generic Betting API `Call(operation, json)`, `SoccerMarketCount()` |
+| `u_BetfairApi.*` | `TBetfairApi`: generic Betting API `Call(operation, json)`, `SoccerMarketCount()`, `ListCompetitions`, `ListMarketCatalogue` (paging) |
+| `u_BetfairTypes.h` | Plain structures `TBfCompetition`, `TBfRunner`, `TBfMarket`, `TCatalogFilter`; UTC ISO time helpers |
+| `u_CatalogRepository.*` | `TCatalogRepository`: upsert of competitions / events / markets / runners, `LoadMarkets` for the list |
 
 Naming: `f_*` forms, `dm_*` data modules, `u_*` logic units.
 
@@ -74,12 +76,15 @@ File: `<exe folder>\BetfairRecorder.ini` (UTF-8, not in git: `Exe/*.ini` is igno
 | Betfair | Password | — | Only when RememberPassword=1: DPAPI-encrypted (CryptProtectData, current user, no extra entropy), Base64. Readable only by the same Windows user on the same computer; if it cannot be decrypted it is treated as missing |
 | Betfair | KeepAliveMinutes | 60 | Keep-alive interval, clamped to 5–600 |
 | Betfair | ShowCredentials | 0 | 1 — App Key and username are shown: unmasked in Settings, username in full in the status bar and the password prompt. 0 — masked in Settings, username shown as "abc***yz" (e.g. for demo videos) |
+| Catalogue | MarketTypes | MATCH_ODDS | Market type codes, comma-separated; normalized to upper case without spaces |
+| Catalogue | HoursAhead | 24 | Markets starting within the next N hours, clamped to 1–168 |
+| Catalogue | HoursBack | 3 | Also markets that started up to N hours ago (in play), clamped to 0–6 |
 
 The password and the session token are never written to logs, messages or other files.
 
 ## Betfair connection
 
-International exchange (betfair.com) only. Network: `THTTPClient` (`System.Net.HttpClient`, WinHTTP — no extra DLLs), JSON: `System.JSON` (use `FindValue` + `Value()`; the `GetValue<T>` templates are avoided in C++). Timeouts: connect 15 s, response 30 s; logout on exit 3 s.
+International exchange (betfair.com) only. Network: `THTTPClient` (`System.Net.HttpClient`, WinHTTP — no extra DLLs), JSON: `System.JSON` (use `FindValue` + `Value()`; the `GetValue<T>` templates are avoided in C++; `TJSONArray::Add` with a bare `L"..."` literal picks the `Add(bool)` overload and sends `true` — always wrap it: `Add(String(L"..."))`). Timeouts: connect 15 s, response 30 s; logout on exit 3 s.
 
 | Call | Endpoint | Notes |
 |---|---|---|
@@ -94,6 +99,26 @@ Session: 12 hours on betfair.com (24 h for UK & Ireland); only keep-alive extend
 - Disconnect and closing the window call Logout.
 
 Docs: Login & Session Management — https://betfair-developer-docs.atlassian.net/wiki/spaces/1smk3cen4v3lu3yomq5qye0ni/pages/2687869/Login+Session+Management ; Interactive Login - API Endpoint — https://betfair-developer-docs.atlassian.net/wiki/x/HAMp .
+
+## Catalogue
+
+Betfair > Update catalogue (F5, only when connected) loads the football catalogue and saves it; the market list shows the stored markets of the current MarketTypes / time window (also at start-up, from the DB). Loading blocks the window (hourglass cursor).
+
+| Call | Parameters | Saved to |
+|---|---|---|
+| listCompetitions | MarketFilter | competitions (id, name, region) |
+| listMarketCatalogue | MarketFilter; marketProjection COMPETITION, EVENT, MARKET_DESCRIPTION, MARKET_START_TIME, RUNNER_DESCRIPTION; sort FIRST_TO_START; maxResults 200 | competitions (id, name), events, markets, runners |
+
+MarketFilter: `eventTypeIds ["1"]`, `marketTypeCodes` from MarketTypes, `marketStartTime {from: now - HoursBack, to: now + HoursAhead}` (UTC).
+
+Paging (Market Data Request Limits: at most 200 weight points per request, MARKET_DESCRIPTION = 1 point per market, so 200 markets per page): the next request starts from the start time of the last market received; markets already received are skipped by marketId; stop on a page with fewer than 200 markets. If a whole page has one start time (more than 200 markets kick off together), that start time is loaded by batches of competitions (listCompetitions for that minute gives marketCount per competition, batches sum to at most 200), then paging continues one second later. Safety stop: 100 requests.
+
+Upsert rules (`INSERT ... ON CONFLICT DO UPDATE`, one transaction per save):
+- Our fields are never overwritten: markets.is_recorded, final_status, settled_at, created_at; runners.result.
+- Events and competitions get the latest Betfair data; a missing region or competition keeps the stored value (`COALESCE`).
+- Markets no longer returned by Betfair are not deleted.
+
+Docs: Betting API — https://betfair-developer-docs.atlassian.net/wiki/spaces/1smk3cen4v3lu3yomq5qye0ni/pages/2687517 ; Market Data Request Limits — https://betfair-developer-docs.atlassian.net/wiki/spaces/1smk3cen4v3lu3yomq5qye0ni/pages/2687478/Market+Data+Request+Limits .
 
 ## Database
 

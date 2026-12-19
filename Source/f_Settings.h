@@ -28,6 +28,15 @@ __published:	// IDE-managed Components
 	TEdit *edKeepAlive;
 	TLabel *lbKeepAliveUnit;
 	TLabel *lbNote;
+	TGroupBox *gbCatalogue;
+	TLabel *lbMarketTypes;
+	TEdit *edMarketTypes;
+	TLabel *lbHoursAhead;
+	TEdit *edHoursAhead;
+	TLabel *lbHoursAheadUnit;
+	TLabel *lbHoursBack;
+	TEdit *edHoursBack;
+	TLabel *lbHoursBackUnit;
 	TButton *btnOK;
 	TButton *btnCancel;
 	void __fastcall cbShowCredentialsClick(TObject *Sender);
@@ -35,6 +44,7 @@ __published:	// IDE-managed Components
 private:	// User declarations
 	void LoadFrom(const TAppConfig &AConfig);
 	void SaveTo(TAppConfig &AConfig) const;
+	bool CheckRange(TEdit *AEdit, const String &AName, int AMin, int AMax);
 public:		// User declarations
 	__fastcall TfmSettings(TComponent* Owner);
 

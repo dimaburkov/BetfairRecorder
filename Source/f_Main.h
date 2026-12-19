@@ -29,18 +29,24 @@ __published:	// IDE-managed Components
 	TMenuItem *miBetfair;
 	TMenuItem *miConnect;
 	TMenuItem *miDisconnect;
+	TMenuItem *miBetfairSep1;
+	TMenuItem *miUpdateCatalogue;
 	TActionList *alMain;
 	TAction *actSettings;
 	TAction *actExit;
 	TAction *actConnect;
 	TAction *actDisconnect;
+	TAction *actUpdateCatalogue;
 	TTimer *tmKeepAlive;
+	TListView *lvMarkets;
 	void __fastcall actSettingsExecute(TObject *Sender);
 	void __fastcall actExitExecute(TObject *Sender);
 	void __fastcall actConnectExecute(TObject *Sender);
 	void __fastcall actConnectUpdate(TObject *Sender);
 	void __fastcall actDisconnectExecute(TObject *Sender);
 	void __fastcall actDisconnectUpdate(TObject *Sender);
+	void __fastcall actUpdateCatalogueExecute(TObject *Sender);
+	void __fastcall actUpdateCatalogueUpdate(TObject *Sender);
 	void __fastcall tmKeepAliveTimer(TObject *Sender);
 	void __fastcall FormClose(TObject *Sender, TCloseAction &Action);
 private:	// User declarations
@@ -55,6 +61,10 @@ private:	// User declarations
 	// and shows errors in a message box. Returns true when connected.
 	bool Connect(bool AInteractive);
 	void Disconnect();
+	// Loads the catalogue from Betfair into the database and refreshes the list.
+	void UpdateCatalogue();
+	// Fills the market list from the database (current settings and time window).
+	void ShowCatalogue(const String &AUpdatedText);
 public:		// User declarations
 	__fastcall TfmMain(TComponent* Owner);
 	__fastcall ~TfmMain();
