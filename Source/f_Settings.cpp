@@ -32,6 +32,9 @@ void TfmSettings::LoadFrom(const TAppConfig &AConfig)
 	cbRememberPassword->Checked = AConfig.RememberPassword;
 	edPassword->Text = AConfig.Password;	// saved, or entered earlier in this run
 	edKeepAlive->Text = IntToStr(AConfig.KeepAliveMinutes);
+	edMarketTypes->Text = AConfig.MarketTypes;
+	edHoursAhead->Text = IntToStr(AConfig.HoursAhead);
+	edHoursBack->Text = IntToStr(AConfig.HoursBack);
 	cbShowCredentials->Checked = AConfig.ShowCredentials;
 	cbShowCredentialsClick(nullptr);
 }
@@ -46,6 +49,9 @@ void TfmSettings::SaveTo(TAppConfig &AConfig) const
 	AConfig.Password = edPassword->Text;
 	AConfig.KeepAliveMinutes = StrToInt(edKeepAlive->Text.Trim());
 	AConfig.ShowCredentials = cbShowCredentials->Checked;
+	AConfig.MarketTypes = TAppConfig::NormalizeMarketTypes(edMarketTypes->Text);
+	AConfig.HoursAhead = StrToInt(edHoursAhead->Text.Trim());
+	AConfig.HoursBack = StrToInt(edHoursBack->Text.Trim());
 }
 //---------------------------------------------------------------------------
 // App Key and username are masked unless "Show" is checked (e.g. while recording a video).
@@ -54,6 +60,18 @@ void __fastcall TfmSettings::cbShowCredentialsClick(TObject *Sender)
 	const wchar_t mask = cbShowCredentials->Checked ? L'\0' : L'*';
 	edAppKey->PasswordChar = mask;
 	edUsername->PasswordChar = mask;
+}
+//---------------------------------------------------------------------------
+// Shows a warning and focuses AEdit if its number is outside AMin..AMax.
+bool TfmSettings::CheckRange(TEdit *AEdit, const String &AName, int AMin, int AMax)
+{
+	const int value = StrToIntDef(AEdit->Text.Trim(), -1);
+	if (value >= AMin && value <= AMax)
+		return true;
+	MessageDlg(Format(L"%s must be from %d to %d.", ARRAYOFCONST((AName, AMin, AMax))),
+		mtWarning, TMsgDlgButtons() << mbOK, 0);
+	AEdit->SetFocus();
+	return false;
 }
 //---------------------------------------------------------------------------
 void __fastcall TfmSettings::FormCloseQuery(TObject *Sender, bool &CanClose)
@@ -77,6 +95,27 @@ void __fastcall TfmSettings::FormCloseQuery(TObject *Sender, bool &CanClose)
 			mtWarning, TMsgDlgButtons() << mbOK, 0);
 		edPassword->SetFocus();
 		CanClose = false;
+		return;
 	}
+
+	// Catalogue
+	const String types = TAppConfig::NormalizeMarketTypes(edMarketTypes->Text);
+	bool typesValid = !types.IsEmpty();
+	for (int i = 1; typesValid && i <= types.Length(); ++i)
+	{
+		const wchar_t ch = types[i];
+		typesValid = (ch >= L'A' && ch <= L'Z') || (ch >= L'0' && ch <= L'9') || ch == L'_' || ch == L',';
+	}
+	if (!typesValid)
+	{
+		MessageDlg(L"Enter Betfair market type codes separated by commas, e.g. MATCH_ODDS,OVER_UNDER_25.",
+			mtWarning, TMsgDlgButtons() << mbOK, 0);
+		edMarketTypes->SetFocus();
+		CanClose = false;
+		return;
+	}
+	if (!CheckRange(edHoursAhead, L"Hours ahead", TAppConfig::MinHoursAhead, TAppConfig::MaxHoursAhead)
+		|| !CheckRange(edHoursBack, L"Hours back", TAppConfig::MinHoursBack, TAppConfig::MaxHoursBack))
+		CanClose = false;
 }
 //---------------------------------------------------------------------------

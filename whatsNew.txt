@@ -16,4 +16,5 @@ Next version (in development)
     [+] (#1) Project created: empty Betfair Recorder main window (RAD Studio 13, C++Builder).
     [+] (#2) Local SQLite database (Exe\Db\betfair.db) is created on first start.
     [+] (#3) Settings (App Key, Betfair login) and connection to Betfair with keep-alive.
+    [+] (#4) Football catalogue: competitions, matches and markets of the chosen types are loaded from Betfair and shown in the main window.
 

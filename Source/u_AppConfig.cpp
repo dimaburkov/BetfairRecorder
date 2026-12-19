@@ -12,6 +12,12 @@
 namespace
 {
 	const wchar_t *cBetfair = L"Betfair";
+	const wchar_t *cCatalogue = L"Catalogue";
+
+	int Clamp(int AValue, int AMin, int AMax)
+	{
+		return AValue < AMin ? AMin : (AValue > AMax ? AMax : AValue);
+	}
 }
 //---------------------------------------------------------------------------
 TAppConfig &AppConfig()
@@ -23,7 +29,10 @@ TAppConfig &AppConfig()
 TAppConfig::TAppConfig()
 	: RememberPassword(false),
 	  KeepAliveMinutes(60),
-	  ShowCredentials(false)
+	  ShowCredentials(false),
+	  MarketTypes(L"MATCH_ODDS"),
+	  HoursAhead(24),
+	  HoursBack(3)
 {
 }
 //---------------------------------------------------------------------------
@@ -51,6 +60,12 @@ void TAppConfig::Load()
 	KeepAliveMinutes = ini->ReadInteger(cBetfair, L"KeepAliveMinutes", 60);
 	if (KeepAliveMinutes < MinKeepAliveMinutes) KeepAliveMinutes = MinKeepAliveMinutes;
 	if (KeepAliveMinutes > MaxKeepAliveMinutes) KeepAliveMinutes = MaxKeepAliveMinutes;
+
+	MarketTypes = NormalizeMarketTypes(ini->ReadString(cCatalogue, L"MarketTypes", L"MATCH_ODDS"));
+	if (MarketTypes.IsEmpty())
+		MarketTypes = L"MATCH_ODDS";
+	HoursAhead = Clamp(ini->ReadInteger(cCatalogue, L"HoursAhead", 24), MinHoursAhead, MaxHoursAhead);
+	HoursBack  = Clamp(ini->ReadInteger(cCatalogue, L"HoursBack", 3), MinHoursBack, MaxHoursBack);
 }
 //---------------------------------------------------------------------------
 void TAppConfig::Save()
@@ -67,6 +82,10 @@ void TAppConfig::Save()
 	ini->WriteInteger(cBetfair, L"KeepAliveMinutes", KeepAliveMinutes);
 	ini->WriteBool(cBetfair, L"ShowCredentials", ShowCredentials);
 
+	ini->WriteString(cCatalogue, L"MarketTypes", MarketTypes);
+	ini->WriteInteger(cCatalogue, L"HoursAhead", HoursAhead);
+	ini->WriteInteger(cCatalogue, L"HoursBack", HoursBack);
+
 	ini->UpdateFile();
 }
 //---------------------------------------------------------------------------
@@ -78,5 +97,33 @@ String TAppConfig::DisplayUsername(const String &AUsername) const
 	if (AUsername.Length() < 6)
 		return AUsername.SubString(1, 1) + L"***";
 	return AUsername.SubString(1, 3) + L"***" + AUsername.SubString(AUsername.Length() - 1, 2);
+}
+//---------------------------------------------------------------------------
+TCatalogFilter TAppConfig::CatalogFilter() const
+{
+	TCatalogFilter filter;
+	filter.MarketTypes = MarketTypes;
+	filter.HoursAhead  = HoursAhead;
+	filter.HoursBack   = HoursBack;
+	return filter;
+}
+//---------------------------------------------------------------------------
+String TAppConfig::NormalizeMarketTypes(const String &AText)
+{
+	std::unique_ptr<TStringList> items(new TStringList);
+	items->StrictDelimiter = true;
+	items->Delimiter = L',';
+	items->DelimitedText = AText;
+	String result;
+	for (int i = 0; i < items->Count; ++i)
+	{
+		const String code = items->Strings[i].Trim().UpperCase();
+		if (code.IsEmpty())
+			continue;
+		if (!result.IsEmpty())
+			result += L",";
+		result += code;
+	}
+	return result;
 }
 //---------------------------------------------------------------------------

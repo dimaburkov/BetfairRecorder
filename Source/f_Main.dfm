@@ -24,11 +24,48 @@ object fmMain: TfmMain
         Width = 70
       end
       item
-        Width = 460
+        Width = 380
+      end
+      item
+        Width = 280
       end
       item
         Width = 50
       end>
+  end
+  object lvMarkets: TListView
+    Left = 0
+    Top = 0
+    Width = 784
+    Height = 422
+    Align = alClient
+    Columns = <
+      item
+        Caption = 'Start'
+        Width = 110
+      end
+      item
+        Caption = 'Competition'
+        Width = 200
+      end
+      item
+        Caption = 'Match'
+        Width = 250
+      end
+      item
+        Caption = 'Market'
+        Width = 120
+      end
+      item
+        Alignment = taRightJustify
+        Caption = 'Runners'
+        Width = 70
+      end>
+    GridLines = True
+    ReadOnly = True
+    RowSelect = True
+    TabOrder = 1
+    ViewStyle = vsReport
   end
   object mmMain: TMainMenu
     Left = 40
@@ -53,6 +90,12 @@ object fmMain: TfmMain
       object miDisconnect: TMenuItem
         Action = actDisconnect
       end
+      object miBetfairSep1: TMenuItem
+        Caption = '-'
+      end
+      object miUpdateCatalogue: TMenuItem
+        Action = actUpdateCatalogue
+      end
     end
   end
   object alMain: TActionList
@@ -75,6 +118,12 @@ object fmMain: TfmMain
       Caption = '&Disconnect'
       OnExecute = actDisconnectExecute
       OnUpdate = actDisconnectUpdate
+    end
+    object actUpdateCatalogue: TAction
+      Caption = '&Update catalogue'
+      ShortCut = 116
+      OnExecute = actUpdateCatalogueExecute
+      OnUpdate = actUpdateCatalogueUpdate
     end
   end
   object tmKeepAlive: TTimer

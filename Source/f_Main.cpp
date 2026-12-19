@@ -8,8 +8,10 @@
 #include "u_AppConfig.h"
 #include "u_BetfairApi.h"
 #include "u_BetfairSession.h"
+#include "u_CatalogRepository.h"
 #include "u_Database.h"
 #include "versionConfig.h"
+#include <set>
 //---------------------------------------------------------------------------
 #pragma package(smart_init)
 #pragma resource "*.dfm"
@@ -18,7 +20,8 @@ TfmMain *fmMain;
 // Status bar panels.
 static const int SB_SCHEMA     = 0;
 static const int SB_CONNECTION = 1;
-static const int SB_DATABASE   = 2;
+static const int SB_CATALOGUE  = 2;
+static const int SB_DATABASE   = 3;
 //---------------------------------------------------------------------------
 __fastcall TfmMain::TfmMain(TComponent* Owner)
 	: TForm(Owner),
@@ -28,6 +31,7 @@ __fastcall TfmMain::TfmMain(TComponent* Owner)
 	Caption = APP_NAME;
 	ShowDatabaseInfo();
 	ShowConnectionState(L"Not connected");
+	ShowCatalogue(String());
 }
 //---------------------------------------------------------------------------
 __fastcall TfmMain::~TfmMain()
@@ -133,6 +137,75 @@ void TfmMain::Disconnect()
 	ShowConnectionState(L"Not connected");
 }
 //---------------------------------------------------------------------------
+void TfmMain::ShowCatalogue(const String &AUpdatedText)
+{
+	const TAppConfig &config = AppConfig();
+	TCatalogRepository repository(dmData->FDConnection);
+	const std::vector<TCatalogRow> rows = repository.LoadMarkets(config.MarketTypes,
+		UtcIsoNow(-config.HoursBack), UtcIsoNow(config.HoursAhead));
+
+	std::set<__int64> events;
+	lvMarkets->Items->BeginUpdate();
+	try
+	{
+		lvMarkets->Items->Clear();
+		for (const TCatalogRow &row : rows)
+		{
+			TListItem *item = lvMarkets->Items->Add();
+			const TDateTime start = IsoToLocal(row.StartTime);
+			item->Caption = (double)start != 0 ? FormatDateTime(L"dd.mm hh:nn", start) : row.StartTime;
+			item->SubItems->Add(row.Competition);
+			item->SubItems->Add(row.EventName);
+			item->SubItems->Add(row.MarketName);
+			item->SubItems->Add(IntToStr(row.RunnerCount));
+			events.insert(row.EventId);
+		}
+	}
+	__finally
+	{
+		lvMarkets->Items->EndUpdate();
+	}
+
+	String text = Format(L"Catalogue: %d markets, %d matches",
+		ARRAYOFCONST(((int)rows.size(), (int)events.size())));
+	if (!AUpdatedText.IsEmpty())
+		text += L", " + AUpdatedText;
+	sbMain->Panels->Items[SB_CATALOGUE]->Text = text;
+}
+//---------------------------------------------------------------------------
+void TfmMain::UpdateCatalogue()
+{
+	const TCatalogFilter filter = AppConfig().CatalogFilter();
+	sbMain->Panels->Items[SB_CATALOGUE]->Text = L"Catalogue: loading...";
+	Application->ProcessMessages();
+	const TCursor oldCursor = Screen->Cursor;
+	Screen->Cursor = crHourGlass;
+	try
+	{
+		try
+		{
+			TBetfairApi api(*FSession);
+			const std::vector<TBfCompetition> competitions = api.ListCompetitions(filter);
+			const std::vector<TBfMarket> markets = api.ListMarketCatalogue(filter);
+
+			TCatalogRepository repository(dmData->FDConnection);
+			repository.SaveCompetitions(competitions);
+			repository.SaveMarkets(markets);
+		}
+		__finally
+		{
+			Screen->Cursor = oldCursor;
+		}
+	}
+	catch (Exception &e)
+	{
+		ShowCatalogue(L"update failed " + FormatDateTime(L"hh:nn", Now()));
+		MessageDlg(L"Cannot update the catalogue.\n\n" + e.Message, mtError, TMsgDlgButtons() << mbOK, 0);
+		return;
+	}
+	ShowCatalogue(L"updated " + FormatDateTime(L"hh:nn", Now()));
+}
+//---------------------------------------------------------------------------
 void __fastcall TfmMain::tmKeepAliveTimer(TObject *Sender)
 {
 	try
@@ -163,6 +236,7 @@ void __fastcall TfmMain::actSettingsExecute(TObject *Sender)
 		tmKeepAlive->Interval = AppConfig().KeepAliveMinutes * 60 * 1000;
 		ShowConnected();	// "Show App Key and username" may have changed
 	}
+	ShowCatalogue(String());	// market types or time window may have changed
 }
 //---------------------------------------------------------------------------
 void __fastcall TfmMain::actExitExecute(TObject *Sender)
@@ -188,6 +262,16 @@ void __fastcall TfmMain::actDisconnectExecute(TObject *Sender)
 void __fastcall TfmMain::actDisconnectUpdate(TObject *Sender)
 {
 	actDisconnect->Enabled = FSession->IsLoggedIn();
+}
+//---------------------------------------------------------------------------
+void __fastcall TfmMain::actUpdateCatalogueExecute(TObject *Sender)
+{
+	UpdateCatalogue();
+}
+//---------------------------------------------------------------------------
+void __fastcall TfmMain::actUpdateCatalogueUpdate(TObject *Sender)
+{
+	actUpdateCatalogue->Enabled = FSession->IsLoggedIn();
 }
 //---------------------------------------------------------------------------
 void __fastcall TfmMain::FormClose(TObject *Sender, TCloseAction &Action)

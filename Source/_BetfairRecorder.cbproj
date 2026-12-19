@@ -227,6 +227,13 @@
             <DependentOn>f_Settings.h</DependentOn>
             <BuildOrder>10</BuildOrder>
         </CppCompile>
+        <None Include="u_BetfairTypes.h">
+            <BuildOrder>12</BuildOrder>
+        </None>
+        <CppCompile Include="u_CatalogRepository.cpp">
+            <DependentOn>u_CatalogRepository.h</DependentOn>
+            <BuildOrder>13</BuildOrder>
+        </CppCompile>
         <None Include="versionConfig.h">
             <BuildOrder>5</BuildOrder>
         </None>

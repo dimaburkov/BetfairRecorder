@@ -3,7 +3,7 @@ object fmSettings: TfmSettings
   Top = 0
   BorderStyle = bsDialog
   Caption = 'Settings'
-  ClientHeight = 316
+  ClientHeight = 440
   ClientWidth = 440
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
@@ -123,24 +123,97 @@ object fmSettings: TfmSettings
       TabOrder = 5
     end
   end
+  object gbCatalogue: TGroupBox
+    Left = 8
+    Top = 279
+    Width = 424
+    Height = 116
+    Caption = ' Catalogue '
+    TabOrder = 1
+    object lbMarketTypes: TLabel
+      Left = 12
+      Top = 28
+      Width = 74
+      Height = 15
+      Caption = 'Market types:'
+      FocusControl = edMarketTypes
+    end
+    object lbHoursAhead: TLabel
+      Left = 12
+      Top = 60
+      Width = 70
+      Height = 15
+      Caption = 'Hours ahead:'
+      FocusControl = edHoursAhead
+    end
+    object lbHoursAheadUnit: TLabel
+      Left = 192
+      Top = 60
+      Width = 51
+      Height = 15
+      Caption = '(1 - 168)'
+    end
+    object lbHoursBack: TLabel
+      Left = 12
+      Top = 92
+      Width = 64
+      Height = 15
+      Caption = 'Hours back:'
+      FocusControl = edHoursBack
+    end
+    object lbHoursBackUnit: TLabel
+      Left = 192
+      Top = 92
+      Width = 192
+      Height = 15
+      Caption = '(0 - 6, matches already in play)'
+    end
+    object edMarketTypes: TEdit
+      Left = 110
+      Top = 25
+      Width = 300
+      Height = 23
+      CharCase = ecUpperCase
+      Hint = 'Betfair market type codes, comma-separated, e.g. MATCH_ODDS,OVER_UNDER_25'
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 0
+    end
+    object edHoursAhead: TEdit
+      Left = 110
+      Top = 57
+      Width = 70
+      Height = 23
+      NumbersOnly = True
+      TabOrder = 1
+    end
+    object edHoursBack: TEdit
+      Left = 110
+      Top = 89
+      Width = 70
+      Height = 23
+      NumbersOnly = True
+      TabOrder = 2
+    end
+  end
   object btnOK: TButton
     Left = 276
-    Top = 281
+    Top = 405
     Width = 75
     Height = 25
     Caption = 'OK'
     Default = True
     ModalResult = 1
-    TabOrder = 1
+    TabOrder = 2
   end
   object btnCancel: TButton
     Left = 357
-    Top = 281
+    Top = 405
     Width = 75
     Height = 25
     Cancel = True
     Caption = 'Cancel'
     ModalResult = 2
-    TabOrder = 2
+    TabOrder = 3
   end
 end

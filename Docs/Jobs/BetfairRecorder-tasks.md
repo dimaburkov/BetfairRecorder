@@ -13,7 +13,7 @@ Work order (draft):
 5. Timed price recording (listMarketBook, best BACK/LAY) — pre-match and in-play
 6. Viewing recorded data and CSV export
 
-Each task is 1–2 hours, has its own branch off master and is merged into master when done. Commits and merges are made by the owner.
+Each task is 1–2 hours and has its own branch created from the previous task's branch (e.g. 4-catalogue from 3-login); master is not used. Commits are made by the owner.
 Each task adds a line to `whatsNew.txt` (section "Next version (in development)").
 
 ---
@@ -259,7 +259,7 @@ A runner_prices row ≈ 120–150 bytes. A Match Odds market (3 outcomes), polle
 
 ## Task 3. Settings and Betfair login
 
-Status: done, checked by the owner on the real account; awaiting commit (branch 3-login).
+Status: done (branch 3-login, commit "3 - Settings and Betfair login").
 
 ### Goal
 
@@ -353,3 +353,87 @@ Certificate (non-interactive) login, other jurisdictions (.it, .es...), catalogu
 1. Do you already have an App Key? — Answered: the account has two keys: "1.0-DELAY" (Active) — used by this project; "1.0" Live (Not active — activation is paid, not needed now).
 2. Is two-step authentication (2FA) enabled on the account? — Answered: no, 2FA is off; the interactive login fits. The account's auto-logout setting is "log out after 12 h" (matches the 12-hour session; keep-alive extends it).
 3. Storing the password with "Remember password" (DPAPI, ini next to the exe) — acceptable? — Answered: yes.
+
+---
+
+## Task 4. Football catalogue: events and markets
+
+Status: done, checked by the owner on the real account; awaiting commit (branch 4-catalogue).
+
+### Goal
+
+From the main window the user loads the football catalogue from Betfair — competitions, matches, markets of the selected types and their runners — for the next hours (and matches already in play), saves it to the database and sees the list of markets. Price recording is task 5.
+
+### Branch
+
+4-catalogue from 3-login. Commit: "4 - Football catalogue".
+
+### Betfair API documentation
+
+- Betting API — listCompetitions, listMarketCatalogue: https://betfair-developer-docs.atlassian.net/wiki/spaces/1smk3cen4v3lu3yomq5qye0ni/pages/2687517 (section "Betting API", operations; types MarketFilter, MarketCatalogue, RunnerCatalog, MarketDescription).
+- Market Data Request Limits: https://betfair-developer-docs.atlassian.net/wiki/spaces/1smk3cen4v3lu3yomq5qye0ni/pages/2687478/Market+Data+Request+Limits
+
+Calls used (POST https://api.betfair.com/exchange/betting/rest/v1.0/<operation>/, headers as in task 3):
+
+| Operation | Parameters | Used from the answer |
+|---|---|---|
+| listCompetitions | `filter` (below) | competition.id, competition.name, competitionRegion → competitions |
+| listMarketCatalogue | `filter`, `marketProjection`: COMPETITION, EVENT, MARKET_DESCRIPTION, MARKET_START_TIME, RUNNER_DESCRIPTION; `sort`: FIRST_TO_START; `maxResults`: 200 | marketId, marketName, marketStartTime, description (marketType, bettingType, turnInPlayEnabled, marketBaseRate), competition, event (id, name, countryCode, timezone, openDate), runners (selectionId, handicap, runnerName, sortPriority) |
+
+Filter (MarketFilter): `eventTypeIds: ["1"]` (Soccer), `marketTypeCodes`: from the settings, `marketStartTime: {from: now − HoursBack, to: now + HoursAhead}` (UTC, ISO 8601).
+
+Limits: a listMarketCatalogue request may return at most 1000 markets and must not exceed 200 weight points (MARKET_DESCRIPTION costs 1 point per market; the other projections used cost 0), otherwise Betfair answers TOO_MUCH_DATA. Therefore `maxResults = 200` and paging by time: the next request starts from the start time of the last market received; markets already received are skipped by marketId; stop when a page has fewer than 200 markets.
+
+### Scope
+
+**Modules (Source/)**
+
+| Files | Contents |
+|---|---|
+| u_BetfairTypes.h | Plain structures: TBfCompetition, TBfRunner, TBfMarket (market + its event, competition and runners) |
+| u_BetfairApi.* | + ListCompetitions(filter) and ListMarketCatalogue(filter) with paging; MarketFilter JSON built from the settings |
+| u_CatalogRepository.h/.cpp | TCatalogRepository: SaveCompetitions(), SaveMarkets() — upsert (INSERT ... ON CONFLICT DO UPDATE) of competitions, events, markets, runners in one transaction; LoadMarkets(from, to) for the list |
+| u_AppConfig.* | + section [Catalogue] (below) |
+| f_Settings.* | + group "Catalogue": market types, hours ahead, hours back |
+| f_Main.* | Menu Betfair > Update catalogue (enabled only when connected). Market list (TListView, report view) filling the window: Start (local time), Competition, Match, Market, Runners. Status bar: "Catalogue: N markets, M matches, updated hh:nn" |
+
+**Settings (ini, section [Catalogue])**
+
+| Key | Default | Meaning |
+|---|---|---|
+| MarketTypes | MATCH_ODDS | Market type codes, comma-separated (e.g. MATCH_ODDS,OVER_UNDER_25,CORRECT_SCORE) |
+| HoursAhead | 24 | Markets starting within the next N hours, 1–168 |
+| HoursBack | 3 | Also markets that started up to N hours ago (matches in play), 0–6 |
+
+**Saving rules**
+
+- Upsert keeps our own fields: markets.is_recorded, markets.final_status, markets.settled_at, markets.created_at, runners.result are not overwritten by a catalogue update.
+- An event or competition is updated with the latest data (name, start time can change).
+- Markets that are no longer returned by Betfair are not deleted (history stays).
+- Competitions without a region (not returned by listCompetitions) keep region NULL.
+
+**Documents**
+
+- `Docs/Tech/BetfairRecorder-tech.md`: [Catalogue] keys, calls, paging, upsert rules.
+- `whatsNew.txt`: "[+] (#4) Football catalogue: competitions, matches and markets of the chosen types are loaded from Betfair and shown in the main window."
+
+### Out of scope
+
+Choosing markets for recording (is_recorded) and price recording — task 5; automatic catalogue refresh by timer; filters by competition / country; deleting old markets; background (non-blocking) loading.
+
+### Acceptance criteria
+
+- Connected, Betfair > Update catalogue with default settings: the list shows Match Odds markets for the next 24 hours and the last 3 hours, N > 0; the same number of rows is in the markets table; runners are saved (3 per Match Odds market); competitions have region where Betfair gives it.
+- A second update does not create duplicates (same counts if Betfair returns the same markets).
+- A market with is_recorded = 1 (set manually in the DB for the test) keeps is_recorded = 1 after an update.
+- MarketTypes = MATCH_ODDS,OVER_UNDER_25: markets of both types are loaded.
+- More than 200 markets (e.g. HoursAhead = 72 or several market types): all are loaded (paging), no TOO_MUCH_DATA error.
+- Not connected: Update catalogue is disabled; network / Betfair errors are shown as in task 3.
+- Start times are shown in local time.
+- Builds in the IDE and with msbuild (Win32 / Debug); the exe imports only stock *370.bpl and system DLLs.
+
+### Questions to the owner
+
+1. What to record in task 5: (a) markets the user marks in the list (check boxes) — precise, but needs manual work every day; (b) everything the catalogue loads (all markets of the chosen types in the time window) — no manual work, more data; (c) both: "record all" switch plus manual marks. — Answered: (c), both.
+2. Default market types: only MATCH_ODDS, or also OVER_UNDER_25 / CORRECT_SCORE / BOTH_TEAMS_TO_SCORE? — Answered: only MATCH_ODDS.
+3. Time window: 24 hours ahead and 3 hours back — suitable? — Answered: yes.
